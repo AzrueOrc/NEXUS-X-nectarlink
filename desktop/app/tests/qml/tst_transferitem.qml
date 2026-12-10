@@ -47,7 +47,23 @@ Item {
 
         function test_one_line_has_sizes_speed_and_time_left() {
             run(80 * 1024 * 1024, 1024 * 1024)
-            compare(transfer.detail(), "80 MB of 100 MB · 1.0 MB/s · 20 s left")
+            compare(transfer.detail(), "80 MB of 100 MB · 1.05 MB/s (8.39 Mbps) · 20 s left")
+        }
+
+        function test_speed_units_and_invalid_samples() {
+            compare(transfer.speed(0), "")
+            compare(transfer.speed(-1), "")
+            compare(transfer.speed(NaN), "")
+            compare(transfer.speed(Infinity), "")
+            compare(transfer.speed(100), "100.00 B/s (800.00 bps)")
+            compare(transfer.speed(1000), "1.00 kB/s (8.00 kbps)")
+            compare(transfer.speed(125000), "125.00 kB/s (1.00 Mbps)")
+            compare(transfer.speed(100000000), "100.00 MB/s (800.00 Mbps)")
+            run(0, 0)
+            compare(transfer.detail(), "0 B of 100 MB")
+            run(20 * 1024 * 1024, 1000000)
+            transfer.status = "paused"
+            compare(transfer.detail(), "Paused · 20 MB of 100 MB")
         }
 
         function test_time_left_is_rounded() {
