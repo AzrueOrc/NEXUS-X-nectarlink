@@ -43,9 +43,29 @@ Item {
         return units[unit].arg(value < 10 ? Qt.locale().toString(value, "f", 1) : Math.round(value))
     }
 
+    // Transfer rates use SI units (network throughput is measured in bits/s).
+    // The existing byte counter and transport are unchanged.
+    function speed(bytesPerSecond) {
+        if (!Number.isFinite(bytesPerSecond) || bytesPerSecond <= 0) return ""
+        const bits = bytesPerSecond * 8
+        if (!Number.isFinite(bits)) return ""
+        const locale = Qt.locale()
+        const byteRate = bytesPerSecond >= 1000000
+            ? qsTr("%1 MB/s").arg(locale.toString(bytesPerSecond / 1000000, "f", 2))
+            : bytesPerSecond >= 1000
+                ? qsTr("%1 kB/s").arg(locale.toString(bytesPerSecond / 1000, "f", 2))
+                : qsTr("%1 B/s").arg(locale.toString(bytesPerSecond, "f", 2))
+        const bitRate = bits >= 1000000
+            ? qsTr("%1 Mbps").arg(locale.toString(bits / 1000000, "f", 2))
+            : bits >= 1000
+                ? qsTr("%1 kbps").arg(locale.toString(bits / 1000, "f", 2))
+                : qsTr("%1 bps").arg(locale.toString(bits, "f", 2))
+        return qsTr("%1 (%2)").arg(byteRate).arg(bitRate)
+    }
+
     // Rounded so it doesn't flicker with every speed sample.
     function timeLeft() {
-        if (status !== "running" || rate <= 0 || total <= done) return ""
+        if (status !== "running" || !Number.isFinite(rate) || rate <= 0 || total <= done) return ""
         const seconds = (total - done) / rate
         if (seconds < 10) return qsTr("A few seconds left")
         if (seconds < 60) return qsTr("%1 s left").arg(Math.ceil(seconds / 5) * 5)
@@ -64,8 +84,9 @@ Item {
                                  : qsTr("Waiting for %1").arg(item.deviceName)
         case "running": {
             const left = timeLeft()
-            const sizes = rate > 0
-                ? qsTr("%1 of %2 · %3/s").arg(size(done)).arg(size(total)).arg(size(rate))
+            const throughput = speed(rate)
+            const sizes = throughput.length > 0
+                ? qsTr("%1 of %2 · %3").arg(size(done)).arg(size(total)).arg(throughput)
                 : qsTr("%1 of %2").arg(size(done)).arg(size(total))
             return left.length > 0 ? sizes + " · " + left : sizes
         }
@@ -237,6 +258,8 @@ Item {
                 role: "bodySmall"
                 muted: true
                 color: item.status === "failed" ? Theme.error : Theme.surfaceContentVariant
+                wrapMode: item.status === "running" ? Text.Wrap : Text.NoWrap
+                elide: item.status === "running" ? Text.ElideNone : Text.ElideRight
                 text: item.detail()
             }
         }
